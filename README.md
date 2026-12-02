@@ -104,6 +104,7 @@ Details: [Getting Started — full walkthrough](docs/GETTING_STARTED.md) (sectio
 | [Testing](docs/TESTING.md) | Local testing (Terminal, Claude, MCP Inspector) |
 | [Security](docs/SECURITY.md) | Threat model, prompt-injection guardrails |
 | [FAQ](docs/FAQ.md) | Common questions |
+| [Guía para Colombia](docs/GUIA_COLOMBIA.md) | datos.gov.co setup, App Token and SECOP II notes (in Spanish) |
 
 ---
 
