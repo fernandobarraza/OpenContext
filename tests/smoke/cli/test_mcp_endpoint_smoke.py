@@ -375,7 +375,63 @@ class TestTestCommandWithUrl:
 # ---------------------------------------------------------------------------
 
 
+class TestGetApiUrl:
+    STAGE_URL = "https://abc.execute-api.us-east-1.amazonaws.com/prod"
+
+    @pytest.mark.parametrize("output", ["/mcp\n", "/mcp/\n", "\n", "/\n"])
+    @patch("cli.commands.test.select_workspace")
+    @patch("cli.commands.test.get_terraform_dir", return_value="terraform/aws")
+    @patch("cli.commands.test.subprocess.run")
+    def test_strips_mcp_segment_from_terraform_output(
+        self, mock_subprocess, mock_dir, mock_workspace, output
+    ):
+        from cli.commands.test import _get_api_url
+
+        mock_subprocess.return_value = MagicMock(
+            returncode=0, stdout=self.STAGE_URL + output
+        )
+
+        assert _get_api_url("staging") == self.STAGE_URL
+
+
 class TestTestCommandNoUrl:
+    @patch("cli.commands.test._get_custom_domain_url", return_value=None)
+    @patch("cli.commands.test.select_workspace")
+    @patch("cli.commands.test.get_terraform_dir", return_value="terraform/aws")
+    @patch("cli.commands.test.subprocess.run")
+    def test_terraform_url_is_requested_at_single_mcp_path(
+        self, mock_subprocess, mock_dir, mock_workspace, mock_custom
+    ):
+        import click
+
+        from cli.commands.test import test
+
+        stage_url = "https://abc.execute-api.us-east-1.amazonaws.com/prod"
+        mock_subprocess.return_value = MagicMock(
+            returncode=0, stdout=f"{stage_url}/mcp\n"
+        )
+
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {"result": {"tools": [{"name": "search"}]}}
+
+        mock_client = MagicMock()
+        mock_client.post.return_value = response
+        mock_client.__enter__ = lambda s: s
+        mock_client.__exit__ = MagicMock(return_value=False)
+
+        ctx = MagicMock()
+        ctx.invoked_subcommand = None
+
+        with patch("cli.commands.test.httpx.Client", return_value=mock_client):
+            try:
+                test(ctx=ctx, env="staging", url=None)
+            except click.exceptions.Exit as exc:
+                pytest.fail(f"test command exited with {exc.exit_code}")
+
+        posted = {call.args[0] for call in mock_client.post.call_args_list}
+        assert posted == {f"{stage_url}/mcp"}
+
     @patch("cli.commands.test._get_api_url", return_value="https://api.example.com")
     @patch("cli.commands.test._get_custom_domain_url", return_value=None)
     @patch("cli.commands.test._run_tests", return_value=(4, 4))

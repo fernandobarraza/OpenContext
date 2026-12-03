@@ -22,7 +22,11 @@ MCP_PATH = "/mcp"
 
 
 def _get_api_url(env: str) -> str | None:
-    """Get the API Gateway URL from terraform output."""
+    """Get the API Gateway base URL from terraform output.
+
+    The ``api_gateway_url`` output already ends in ``/mcp``; it is normalized
+    so that ``_post_mcp`` does not request ``/mcp/mcp``.
+    """
     terraform_dir = get_terraform_dir()
     try:
         select_workspace(env, terraform_dir)
@@ -34,7 +38,7 @@ def _get_api_url(env: str) -> str | None:
             timeout=15,
         )
         if result.returncode == 0 and result.stdout.strip():
-            return result.stdout.strip().rstrip("/")
+            return _normalize_base_url(result.stdout.strip())
     except Exception:
         pass
     return None
